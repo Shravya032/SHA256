@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Virtual Labs: Cryptography</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Custom scrollbar styling */
+        .custom-scroll::-webkit-scrollbar {
+            width: 8px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background-color: #9ca3af; /* gray-400 */
+            border-radius: 4px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background-color: #f3f4f6; /* gray-100 */
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* --- INTERACTIVE ENHANCEMENTS --- */
+        
+        /* 1. Smooth Transition for Content Pane */
+        #content-pane {
+            transition: opacity 0.3s ease-in-out;
+        }
+
+        /* 2. Enhanced Focus Style for Inputs/Textareas */
+        .interactive-input:focus {
+            outline: none;
+            border-color: #4f46e5; /* indigo-600 */
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.4); /* indigo-500 shadow */
+        }
+
+        /* 3. Button Hover Scale Effect */
+        .interactive-button {
+            transition: all 0.2s ease;
+        }
+        .interactive-button:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        .interactive-button:active {
+            transform: translateY(1px);
+            box-shadow: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+    <div id="app" class="flex flex-col h-screen">
+        <!-- Header -->
+        <header class="bg-indigo-700 text-white shadow-lg p-4 flex justify-between items-center z-10">
+            <h1 class="text-2xl font-bold tracking-tight">Virtual Cryptography Labs</h1>
+            <span id="header-status" class="text-sm font-light opacity-80">Dashboard</span>
+        </header>
+
+        <!-- Main Content Area -->
+        <div class="flex flex-1 overflow-hidden">
+            <!-- Sidebar / Dashboard Menu -->
+            <nav id="sidebar" class="w-64 bg-white shadow-2xl overflow-y-auto custom-scroll flex-shrink-0">
+                <!-- Sidebar content will be dynamically loaded -->
+            </nav>
+
+            <!-- Main Content Pane -->
+            <main id="content-pane" class="flex-1 p-6 md:p-10 overflow-y-auto custom-scroll bg-gray-50">
+                <!-- Content will be dynamically loaded -->
+            </main>
+        </div>
+    </div>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // --- State Management ---
+        let currentView = 'home'; // 'home' or 'experiment'
+        let currentExperiment = 'SHA256';
+        let currentExpTab = 'Aim'; // Aim, Theory, Procedure, Simulation, Assignment, etc.
+
+        const sidebar = document.getElementById('sidebar');
+        const contentPane = document.getElementById('content-pane');
+        const headerStatus = document.getElementById('header-status');
+        
+        // Configuration for the main dashboard
+        const mainNav = {
+            'Introduction': 'home',
+            'Objectives': 'home',
+            'List of Experiments': 'home',
+            'Course Alignment': 'home',
+            'Feedback': 'home',
+        };
+
+        // Configuration for the experiment dashboard
+        const expNav = {
+            'Aim': 'experiment',
+            'Theory': 'experiment',
+            'Objectives': 'experiment',
+            'Procedure': 'experiment',
+            'Simulation': 'experiment',
+            'Assignment': 'experiment',
+            'Reference': 'experiment',
+            'Feedback': 'experiment',
+        };
+        
+        // --- Utility Functions ---
+        
+        // Function to convert ArrayBuffer to hexadecimal string for crypto API
+        function buf2hex(buffer) {
+          return Array.prototype.map.call(new Uint8Array(buffer), x => ('00' + x.toString(16)).slice(-2)).join('');
+        }
+
+        /**
+         * Simulates the SHA-256 hash generation using the browser's Web Crypto API.
+         * @param {string} text The input string to hash.
+         * @returns {Promise<string>} The hexadecimal SHA-256 hash.
+         */
+        async function hashInput(text) {
+            try {
+                const encoder = new TextEncoder();
+                const data = encoder.encode(text);
+                const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+                return buf2hex(hashBuffer);
+            } catch (error) {
+                console.error("Hashing failed:", error);
+                return "Error: Hashing failed using Web Crypto API.";
+            }
+        }
+
+        // --- Core Rendering Functions ---
+
+        /**
+         * Renders the navigation links in the sidebar.
+         * @param {object} navConfig The configuration map (e.g., mainNav or expNav).
+         * @param {string} activeItem The current active link.
+         */
+        function renderSidebar(navConfig, activeItem) {
+            sidebar.innerHTML = `
+                <div class="p-4 border-b">
+                    <h2 class="text-lg font-semibold text-indigo-700">
+                        ${currentView === 'home' ? 'Virtual Labs Portal' : currentExperiment}
+                    </h2>
+                    ${currentView === 'experiment' ? `<button onclick="setView('home')" class="mt-2 text-sm text-gray-500 hover:text-indigo-600 flex items-center">
+                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 17l-5-5m0 0l5-5m-5 5h12"></path></svg>
+                        Back to Portal
+                    </button>` : ''}
+                </div>
+                <ul class="p-4 space-y-2">
+                    ${Object.keys(navConfig).map(key => {
+                        const isActive = key === activeItem;
+                        const bgColor = isActive ? 'bg-indigo-100 text-indigo-700 font-semibold' : 'text-gray-600 hover:bg-gray-100';
+                        const action = currentView === 'home' 
+                            ? (key === 'List of Experiments' ? `renderExpList()` : `renderHomeContent('${key}')`)
+                            : `renderExpContent('${key}')`;
+                        
+                        return `
+                            <li>
+                                <button onclick="${action}"
+                                    class="w-full text-left p-3 rounded-lg transition duration-150 ease-in-out ${bgColor}">
+                                    ${key}
+                                </button>
+                            </li>
+                        `;
+                    }).join('')}
+                </ul>
+            `;
+        }
+
+        /**
+         * Renders the content for the main dashboard view.
+         * @param {string} section The current active section (e.g., 'Introduction').
+         */
+        function renderHomeContent(section) {
+            currentExpTab = section;
+            renderSidebar(mainNav, section);
+            headerStatus.textContent = `Dashboard / ${section}`;
+            contentPane.style.opacity = 0; // Start fade out
+
+            let contentHTML = '';
+
+            switch (section) {
+                case 'Introduction':
+                    contentHTML = `
+                        <h2 class="text-3xl font-bold text-gray-800 mb-6">Introduction to Virtual Cryptography Labs</h2>
+                        <div class="space-y-4 text-gray-700 leading-relaxed">
+                            <p>Welcome to the Virtual Cryptography Labs, an interactive platform designed to help you understand the core concepts and working principles of modern cryptographic algorithms.</p>
+                            <p>Through simulations and guided theoretical sections, you will gain hands-on experience without needing complex hardware or software setups. Our goal is to make cryptography accessible and intuitive for students and enthusiasts alike. This platform uses the browser's native capabilities to perform real-time cryptographic operations.</p>
+                            <div class="p-4 bg-indigo-50 border-l-4 border-indigo-500 rounded-lg">
+                                <p class="font-medium text-indigo-700">How to Navigate:</p>
+                                <p class="text-sm">Use the dashboard on the left to navigate between different sections and experiments. Click "List of Experiments" to begin your first lab!</p>
+                            </div>
+                        </div>
+                    `;
+                    break;
+                case 'Objectives':
+                    contentHTML = `
+                        <h2 class="text-3xl font-bold text-gray-800 mb-6">Course Objectives</h2>
+                        <ul class="list-disc list-inside space-y-3 text-gray-700 ml-4">
+                            <li>Understand the mathematical foundation of key cryptographic algorithms.</li>
+                            <li>Develop practical skills in hashing and digital signature concepts.</li>
+                            <li>Analyze the security properties (collision resistance, pre-image resistance) of hash functions.</li>
+                            <li>Relate theoretical concepts to real-world applications like blockchain and secure communications.</li>
+                            <li>Familiarize with standard NIST/FIPS-approved algorithms.</li>
+                        </ul>
+                    `;
+                    break;
+                case 'Course Alignment':
+                    contentHTML = `
+                        <h2 class="text-3xl font-bold text-gray-800 mb-6">Course Alignment</h2>
+                        <div class="space-y-4 text-gray-700">
+                            <p>This virtual lab material is generally aligned with the following curriculum standards:</p>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div class="bg-white p-5 rounded-xl shadow-md">
+                                    <h3 class="text-xl font-semibold text-indigo-600 mb-2">Topic: Hash Functions</h3>
+                                    <p class="text-sm">Covers standards related to secure message digests, including padding, compression functions, and avalanche effect.</p>
+                                </div>
+                                <div class="bg-white p-5 rounded-xl shadow-md">
+                                    <h3 class="text-xl font-semibold text-indigo-600 mb-2">Application: Data Integrity</h3>
+                                    <p class="text-sm">Addresses learning outcomes for verifying data authenticity and detecting unauthorized modification using digital digests.</p>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    break;
+                case 'Feedback':
+                    contentHTML = `
+                        <h2 class="text-3xl font-bold text-gray-800 mb-6">Feedback</h2>
+                        <div class="bg-white p-6 rounded-xl shadow-md space-y-4">
+                            <p class="text-gray-700">We highly value your feedback! Please help us improve the virtual lab experience.</p>
+                            <form>
+                                <div class="mb-4">
+                                    <label class="block text-gray-700 text-sm font-bold mb-2" for="feedback-name">Your Name (Optional)</label>
+                                    <input class="shadow appearance-none border rounded-lg w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:ring-2 focus:ring-indigo-500 interactive-input" id="feedback-name" type="text" placeholder="Your Name">
+                                </div>
+                                <div class="mb-6">
+                                    <label class="block text-gray-700 text-sm font-bold mb-2" for="feedback-text">Your Feedback</label>
+                                    <textarea class="shadow appearance-none border rounded-lg w-full py-2 px-3 text-gray-700 mb-3 leading-tight focus:outline-none focus:ring-2 focus:ring-indigo-500 h-32 interactive-input" id="feedback-text" placeholder="Tell us what you think..."></textarea>
+                                </div>
+                                <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded-lg transition duration-300 shadow-md interactive-button">
+                                    Submit Feedback
+                                </button>
+                            </form>
+                        </div>
+                    `;
+                    break;
+                default:
+                    contentHTML = `<h2 class="text-3xl font-bold text-gray-800">Welcome!</h2><p class="mt-4 text-gray-600">Please select a section from the dashboard.</p>`;
+            }
+
+            contentPane.innerHTML = contentHTML;
+            setTimeout(() => contentPane.style.opacity = 1, 10); // Start fade in
+        }
+
+        /**
+         * Renders the list of available experiments and switches to the experiment view.
+         */
+        function renderExpList() {
+            currentView = 'list';
+            renderSidebar(mainNav, 'List of Experiments');
+            headerStatus.textContent = `Dashboard / List of Experiments`;
+            contentPane.style.opacity = 0; // Start fade out
+
+            contentPane.innerHTML = `
+                <h2 class="text-3xl font-bold text-gray-800 mb-6">Available Experiments</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Experiment 1: SHA256 -->
+                    <div class="bg-white p-6 rounded-xl shadow-xl hover:shadow-2xl transition duration-300 border border-gray-100">
+                        <h3 class="text-xl font-extrabold text-indigo-700 mb-2">1. Secure Hash Algorithm (SHA-256)</h3>
+                        <p class="text-gray-600 mb-4">Explore one of the most widely used cryptographic hash functions for data integrity and blockchain technology.</p>
+                        <button onclick="setView('experiment', 'SHA256', 'Aim')" 
+                                class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded-lg shadow-md transition duration-300 transform hover:scale-105 interactive-button">
+                            Start Experiment
+                        </button>
+                    </div>
+
+                    <!-- Placeholder for other experiments -->
+                    <div class="bg-gray-200 p-6 rounded-xl shadow-inner opacity-70">
+                        <h3 class="text-xl font-extrabold text-gray-500 mb-2">2. RSA Encryption (Upcoming)</h3>
+                        <p class="text-gray-500">Public-key cryptography simulation.</p>
+                    </div>
+                </div>
+            `;
+            setTimeout(() => contentPane.style.opacity = 1, 10); // Start fade in
+        }
+
+        /**
+         * Renders the content for a specific experiment section (Aim, Theory, etc.).
+         * @param {string} section The current active section (e.g., 'Simulation').
+         */
+        function renderExpContent(section) {
+            currentExpTab = section;
+            renderSidebar(expNav, section);
+            headerStatus.textContent = `${currentExperiment} / ${section}`;
+            contentPane.style.opacity = 0; // Start fade out
+
+            let contentHTML = '';
+
+            switch (section) {
+                case 'Aim':
+                    contentHTML = `
+                        <h2 class="text-3xl font-bold text-gray-800 mb-6">Aim: SHA-256</h2>
+                        <p class="text-lg text-gray-700 leading-relaxed">To understand the properties of a cryptographic hash function and simulate the process of generating a 256-bit message digest using the Secure Hash Algorithm (SHA-256).</p>
+                        <div class="mt-6 p-4 bg-yellow-50 border-l-4 border-yellow-500 rounded-lg">
+                            <p class="font-medium text-yellow-700">Key Takeaway:</p>
+                            <p class="text-sm">Observe the <strong>avalanche effect</strong>—how a tiny change in input drastically changes the output hash.</p>
+                        </div>
+                    `;
+                    break;
+                case 'Theory':
+                    contentHTML = `
+                        <h2 class="text-3xl font-bold text-gray-800 mb-6">Theory: SHA-256 Principles</h2>
+                        <div class="space-y-4 text-gray-700 leading-relaxed">
+                            <p>SHA-256 is part of the SHA-2 family, standardized by NIST. It is a one-way function that takes an input message (of any size) and produces a fixed-size 256-bit (32-byte) hash value, typically represented as a 64-character hexadecimal string.</p>
+                            
+                            <h3 class="text-xl font-semibold text-indigo-600 mt-4">Required Properties:</h3>
+                            <ul class="list-disc list-inside space-y-2 ml-4">
+                                <li><strong>Pre-image Resistance:</strong> It is computationally infeasible to find the input message given only the hash output.</li>
+                                <li><strong>Second Pre-image Resistance:</strong> It is infeasible to find a second message that hashes to the same value as a given first message.</li>
+                                <li><strong>Collision Resistance:</strong> It is infeasible to find two different messages that hash to the same value.</li>
+                            </ul>
+                            <p>The algorithm uses a complex series of bitwise operations, logical functions, and additions modulo $2^{32}$ across 64 rounds to process 512-bit message blocks.</p>
+                        </div>
+                    `;
+                    break;
+                case 'Procedure':
+                    contentHTML = `
+                        <h2 class="text-3xl font-bold text-gray-800 mb-6">Procedure: Simulation Steps</h2>
+                        <div class="space-y-4 text-gray-700 leading-relaxed">
+                            <ol class="list-decimal list-inside space-y-3 ml-4">
+                                <li>Navigate to the **Simulation** tab in the sidebar.</li>
+                                <li>Enter any text in the input box (e.g., "Virtual Lab").</li>
+                                <li>Click the **Generate Hash** button.</li>
+                                <li>Observe the resulting 64-character hexadecimal SHA-256 hash.</li>
+                                <li><strong>Crucial Test:</strong> Change the input text by *only one character* (e.g., change "Lab" to "lab"). Rerun the simulation and observe how dramatically the output hash changes.</li>
+                                <li>Complete the assignment questions in the **Assignment** tab.</li>
+                            </ol>
+                        </div>
+                    `;
+                    break;
+                case 'Simulation':
+                    contentHTML = `
+                        <h2 class="text-3xl font-bold text-gray-800 mb-6">Simulation: SHA-256 Generator</h2>
+                        <div class="bg-white p-6 rounded-xl shadow-xl space-y-6">
+                            
+                            <!-- Input Section -->
+                            <div>
+                                <label for="simulationInput" class="block text-sm font-medium text-gray-700 mb-2">Input Text / Data</label>
+                                <textarea id="simulationInput" rows="4" placeholder="Enter the text or data you want to hash..." 
+                                    class="w-full border-2 border-gray-300 rounded-lg p-3 focus:outline-none transition duration-150 interactive-input">Enter the data for hashing here.</textarea>
+                            </div>
+
+                            <!-- Button -->
+                            <div class="text-center">
+                                <button onclick="runSimulation()" 
+                                        class="bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-8 rounded-full shadow-lg flex items-center justify-center mx-auto interactive-button">
+                                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                                    Generate SHA-256 Hash
+                                </button>
+                            </div>
+
+                            <!-- Output Section -->
+                            <div>
+                                <label for="simulationOutput" class="block text-sm font-medium text-gray-700 mb-2">SHA-256 Hash Output (64 Hex Characters)</label>
+                                <textarea id="simulationOutput" rows="2" readonly 
+                                    class="w-full border-2 border-indigo-400 bg-gray-100 rounded-lg p-3 font-mono text-sm text-indigo-800 break-all select-all interactive-input"></textarea>
+                            </div>
+
+                            <div class="p-3 bg-red-100 border-l-4 border-red-500 rounded-lg text-sm text-red-800">
+                                **Test the Avalanche Effect:** Try changing just ONE letter or adding ONE space in the input and re-generate the hash!
+                            </div>
+                        </div>
+                    `;
+                    // Run the simulation immediately when the tab is loaded (after rendering the HTML)
+                    setTimeout(() => runSimulation(), 100); 
+                    break;
+                case 'Assignment':
+                    contentHTML = `
+                        <h2 class="text-3xl font-bold text-gray-800 mb-6">Assignment: SHA-256 Quiz</h2>
+                        <div class="bg-white p-6 rounded-xl shadow-xl space-y-8" id="mcq-container">
+                            <!-- MCQs will be rendered here -->
+                        </div>
+                        <div class="mt-6 text-center">
+                            <button onclick="checkAnswers()" 
+                                    class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-8 rounded-full shadow-lg interactive-button">
+                                Submit Answers & Check Score
+                            </button>
+                            <p id="quiz-result" class="mt-4 text-xl font-semibold"></p>
+                        </div>
+                    `;
+                    // Render MCQs after setting the innerHTML
+                    setTimeout(renderMCQs, 100);
+                    break;
+                case 'Reference':
+                    contentHTML = `
+                        <h2 class="text-3xl font-bold text-gray-800 mb-6">References and Resources</h2>
+                        <div class="space-y-4 text-gray-700 leading-relaxed">
+                            <p>For further reading and in-depth study of the SHA-2 family of algorithms:</p>
+                            <ul class="list-disc list-inside space-y-3 ml-4">
+                                <li><a href="https://csrc.nist.gov/pubs/fips/180-4/fips180-4.pdf" target="_blank" class="text-indigo-600 hover:underline font-medium">FIPS PUB 180-4: Secure Hash Standard (SHS)</a> (Official NIST Specification)</li>
+                                <li><a href="#" target="_blank" class="text-indigo-600 hover:underline font-medium">Wikipedia: SHA-2</a> (Detailed overview of the family)</li>
+                                <li><a href="#" target="_blank" class="text-indigo-600 hover:underline font-medium">Web Crypto API Documentation (MDN)</a> (The JavaScript engine used for simulation)</li>
+                            </ul>
+                            <div class="mt-6 p-4 bg-gray-100 rounded-lg text-sm text-gray-600">
+                                **Note:** The simulation uses the browser's built-in cryptographic functions for speed and security, providing an accurate, real-world result.
+                            </div>
+                        </div>
+                    `;
+                    break;
+                case 'Feedback':
+                    // Reuse the main feedback form structure
+                    const tempDiv = document.createElement('div');
+                    // Temporarily render the full home feedback content to grab its structure
+                    tempDiv.innerHTML = `
+                        <h2 class="text-3xl font-bold text-gray-800 mb-6">Feedback</h2>
+                        <div class="bg-white p-6 rounded-xl shadow-md space-y-4">
+                            <p class="text-gray-700">We highly value your feedback! Please help us improve the virtual lab experience.</p>
+                            <form>
+                                <div class="mb-4">
+                                    <label class="block text-gray-700 text-sm font-bold mb-2" for="feedback-name">Your Name (Optional)</label>
+                                    <input class="shadow appearance-none border rounded-lg w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:ring-2 focus:ring-indigo-500 interactive-input" id="feedback-name" type="text" placeholder="Your Name">
+                                </div>
+                                <div class="mb-6">
+                                    <label class="block text-gray-700 text-sm font-bold mb-2" for="feedback-text">Your Feedback</label>
+                                    <textarea class="shadow appearance-none border rounded-lg w-full py-2 px-3 text-gray-700 mb-3 leading-tight focus:outline-none focus:ring-2 focus:ring-indigo-500 h-32 interactive-input" id="feedback-text" placeholder="Tell us what you think..."></textarea>
+                                </div>
+                                <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded-lg transition duration-300 shadow-md interactive-button">
+                                    Submit Feedback
+                                </button>
+                            </form>
+                        </div>
+                    `;
+                    // Replace the generic H2 with the specific one
+                    contentHTML = tempDiv.innerHTML.replace("<h2>Feedback</h2>", `<h2 class="text-3xl font-bold text-gray-800 mb-6">Feedback on SHA-256 Lab</h2>`);
+                    
+                    break;
+                default:
+                    contentHTML = `<h2 class="text-3xl font-bold text-gray-800">Experiment View</h2><p class="mt-4 text-gray-600">Select a section to begin.</p>`;
+            }
+
+            contentPane.innerHTML = contentHTML;
+            setTimeout(() => contentPane.style.opacity = 1, 10); // Start fade in
+        }
+
+        // --- View Controller ---
+
+        /**
+         * Switches the main view of the application.
+         * @param {string} view 'home' or 'experiment'.
+         * @param {string} [experimentName=''] The name of the experiment (e.g., 'SHA256').
+         * @param {string} [initialTab='Aim'] The initial tab to open.
+         */
+        function setView(view, experimentName = '', initialTab = 'Introduction') {
+            currentView = view;
+            if (view === 'experiment' && experimentName) {
+                currentExperiment = experimentName;
+                renderExpContent(initialTab);
+            } else {
+                renderHomeContent(initialTab);
+            }
+        }
+
+        // --- Simulation Logic ---
+
+        async function runSimulation() {
+            const inputTextarea = document.getElementById('simulationInput');
+            const outputTextarea = document.getElementById('simulationOutput');
+            
+            if (!inputTextarea || !outputTextarea) return;
+
+            const inputText = inputTextarea.value;
+            outputTextarea.value = "Calculating hash... Please wait.";
+
+            try {
+                // Introduce a slight delay for better UX and to show "Calculating"
+                await new Promise(resolve => setTimeout(resolve, 100));
+                
+                const hash = await hashInput(inputText);
+                outputTextarea.value = hash;
+            } catch (error) {
+                outputTextarea.value = "Error: Failed to compute hash. Check browser console.";
+                console.error("Simulation error:", error);
+            }
+        }
+
+        // --- Assignment Logic (MCQs) ---
+
+        const mcqs = [
+            {
+                question: "What is the standard output length of a SHA-256 hash?",
+                options: ["128 bits", "160 bits", "256 bits", "512 bits"],
+                answer: "256 bits"
+            },
+            {
+                question: "SHA-256 is designed to exhibit the Avalanche Effect. What does this mean?",
+                options: [
+                    "The hash generates a cascading series of outputs.",
+                    "A small change in the input leads to a large change in the output hash.",
+                    "The algorithm is used for large volumes of data.",
+                    "It uses a sequential processing model."
+                ],
+                answer: "A small change in the input leads to a large change in the output hash."
+            },
+            {
+                question: "Which term describes the property that makes it computationally infeasible to find the original input message from its hash?",
+                options: ["Collision Resistance", "Pre-image Resistance", "Second Pre-image Resistance", "Hashing Integrity"],
+                answer: "Pre-image Resistance"
+            },
+            {
+                question: "In what format is the 256-bit SHA-256 digest typically represented for display?",
+                options: ["Binary String (256 characters)", "Base64 String", "Hexadecimal String (64 characters)", "ASCII String"],
+                answer: "Hexadecimal String (64 characters)"
+            }
+        ];
+
+        function renderMCQs() {
+            const container = document.getElementById('mcq-container');
+            if (!container) return;
+
+            container.innerHTML = mcqs.map((q, qIndex) => `
+                <div class="p-5 border border-gray-200 rounded-lg bg-gray-50 shadow-sm">
+                    <p class="font-semibold text-gray-800 mb-3">Q${qIndex + 1}: ${q.question}</p>
+                    <div class="space-y-2">
+                        ${q.options.map((option, oIndex) => `
+                            <label class="flex items-center space-x-3 cursor-pointer">
+                                <input type="radio" name="question-${qIndex}" value="${option}" class="form-radio h-4 w-4 text-indigo-600 focus:ring-indigo-500">
+                                <span class="text-gray-700">${option}</span>
+                            </label>
+                        `).join('')}
+                    </div>
+                    <p id="feedback-${qIndex}" class="mt-3 text-sm font-medium"></p>
+                </div>
+            `).join('');
+
+            document.getElementById('quiz-result').textContent = "";
+        }
+
+        function checkAnswers() {
+            let score = 0;
+            const total = mcqs.length;
+            const resultElement = document.getElementById('quiz-result');
+
+            mcqs.forEach((q, qIndex) => {
+                const radios = document.getElementsByName(`question-${qIndex}`);
+                let selectedAnswer = null;
+                const feedbackElement = document.getElementById(`feedback-${qIndex}`);
+                
+                feedbackElement.textContent = ''; // Clear previous feedback
+
+                for (const radio of radios) {
+                    if (radio.checked) {
+                        selectedAnswer = radio.value;
+                        break;
+                    }
+                }
+
+                if (selectedAnswer === q.answer) {
+                    score++;
+                    feedbackElement.textContent = `Correct!`;
+                    feedbackElement.classList.remove('text-red-600');
+                    feedbackElement.classList.add('text-green-600');
+                } else if (selectedAnswer) {
+                    feedbackElement.textContent = `Incorrect. The correct answer is: ${q.answer}`;
+                    feedbackElement.classList.remove('text-green-600');
+                    feedbackElement.classList.add('text-red-600');
+                } else {
+                    feedbackElement.textContent = `Please select an answer.`;
+                    feedbackElement.classList.remove('text-green-600');
+                    feedbackElement.classList.add('text-red-600');
+                }
+            });
+
+            resultElement.textContent = `Quiz Complete! Your Score: ${score} out of ${total}`;
+            resultElement.classList.remove('text-red-600', 'text-green-600', 'text-gray-700');
+            resultElement.classList.add(score === total ? 'text-green-600' : (score > 0 ? 'text-indigo-600' : 'text-red-600'));
+        }
+
+        // Initialize the app on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            setView('home', '', 'Introduction');
+        });
+    </script>
+</body>
+</html>
